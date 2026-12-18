@@ -11,7 +11,8 @@ public sealed class DateNoteTests
     [Fact]
     public void Constructor_AddCommandWithFullDate_CreatesNote()
     {
-        DateNote note = new("/add 18.09.2026: Встреча с клиентом", chatId: 42, isAddCommand: true);
+        DateNote note = DateNoteFactory.FromAddCommand(
+            "/add 18.09.2026: Встреча с клиентом", chatId: 42, timeProvider: TimeProvider.System);
 
         Assert.Equal(new DateTime(2026, 9, 18), note.Date);
         Assert.Equal("Встреча с клиентом", note.Text);

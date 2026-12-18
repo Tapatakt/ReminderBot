@@ -25,7 +25,7 @@ public sealed class AtomicFileWriteTests : IDisposable
         string path = Path.Combine(_directory, "notes.txt");
         await File.WriteAllLinesAsync(path, ["старая строка"]);
 
-        await Bot.WriteNotesFileAtomicallyAsync(
+        await FileNotesRepository.WriteNotesFileAtomicallyAsync(
             path, ["первая строка", "вторая строка"], CancellationToken.None);
 
         Assert.Equal(["первая строка", "вторая строка"], await File.ReadAllLinesAsync(path));
@@ -40,7 +40,7 @@ public sealed class AtomicFileWriteTests : IDisposable
     {
         string path = Path.Combine(_directory, "notes.txt");
 
-        await Bot.WriteNotesFileAtomicallyAsync(
+        await FileNotesRepository.WriteNotesFileAtomicallyAsync(
             path, ["#allowed_chats: 1"], CancellationToken.None);
 
         Assert.Equal(["#allowed_chats: 1"], await File.ReadAllLinesAsync(path));
@@ -59,7 +59,7 @@ public sealed class AtomicFileWriteTests : IDisposable
         cts.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Bot.WriteNotesFileAtomicallyAsync(path, ["новая строка"], cts.Token));
+            FileNotesRepository.WriteNotesFileAtomicallyAsync(path, ["новая строка"], cts.Token));
 
         Assert.Equal(["старая строка"], await File.ReadAllLinesAsync(path));
         Assert.Single(Directory.GetFiles(_directory));

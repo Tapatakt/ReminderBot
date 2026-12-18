@@ -97,7 +97,7 @@ public sealed class BotErrorHandlingTests : IDisposable
         Assert.Contains("System.ArgumentException", content);
         Assert.Contains(expectedMessage, content);
         Assert.Contains("Стек", content);
-        Assert.Contains("DateNote.ParseDate", content);
+        Assert.Contains("DateParser.ParseDate", content);
         Assert.False(File.Exists(path));
     }
 

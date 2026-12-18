@@ -19,7 +19,7 @@ public sealed class NoteSearchTests
             Note("10.01.2026", "Ранняя", createdAt: "02.01.2026")
         ];
 
-        List<DateNote> found = DateNote.FindNotes(notes, "/get 10.01.2026", chatId: 1);
+        List<DateNote> found = NoteSearcher.FindNotes(notes, "/get 10.01.2026", chatId: 1);
 
         Assert.Equal(["Ранняя", "Поздняя"], Texts(found));
     }
@@ -39,7 +39,7 @@ public sealed class NoteSearchTests
             Note("21.01.2026", "После диапазона")
         ];
 
-        List<DateNote> found = DateNote.FindNotes(
+        List<DateNote> found = NoteSearcher.FindNotes(
             notes, "/get 10.01.2026-20.01.2026", chatId: 1);
 
         Assert.Equal(["Начало", "Середина", "Конец"], Texts(found));
@@ -60,7 +60,7 @@ public sealed class NoteSearchTests
             Note("03.01.2027", "После диапазона")
         ];
 
-        List<DateNote> found = DateNote.FindNotes(notes, "/get 30.12.2026-2.01", chatId: 1);
+        List<DateNote> found = NoteSearcher.FindNotes(notes, "/get 30.12.2026-2.01", chatId: 1);
 
         Assert.Equal(["Начало", "Новый год", "Конец"], Texts(found));
     }
@@ -79,7 +79,7 @@ public sealed class NoteSearchTests
             Note("21.01.2026", "Другой чат", chatId: 2)
         ];
 
-        List<DateNote> found = DateNote.FindNotes(notes, "/get 15.01.2026-", chatId: 1);
+        List<DateNote> found = NoteSearcher.FindNotes(notes, "/get 15.01.2026-", chatId: 1);
 
         Assert.Equal(["Граница", "Позже"], Texts(found));
     }
@@ -99,7 +99,7 @@ public sealed class NoteSearchTests
             Note("21.01.2026", "Позже")
         ];
 
-        List<DateNote> found = DateNote.FindNotes(
+        List<DateNote> found = NoteSearcher.FindNotes(
             notes, "/get -20.01.2026", chatId: 1, fromDate: new DateTime(2026, 1, 10));
 
         Assert.Equal(["Начало", "Середина", "Конец"], Texts(found));
@@ -119,7 +119,7 @@ public sealed class NoteSearchTests
             Note("26.12.2026", "После диапазона")
         ];
 
-        List<DateNote> found = DateNote.FindNotes(notes, "/get 18.12.2026-пятница", chatId: 1);
+        List<DateNote> found = NoteSearcher.FindNotes(notes, "/get 18.12.2026-пятница", chatId: 1);
 
         Assert.Equal(["Начало", "Внутри", "Следующая пятница"], Texts(found));
     }
@@ -132,7 +132,7 @@ public sealed class NoteSearchTests
     {
         List<DateNote> notes = [Note("15.01.2026", "Заметка")];
 
-        List<DateNote> found = DateNote.FindNotes(
+        List<DateNote> found = NoteSearcher.FindNotes(
             notes, "/get 20.01.2026-10.01.2026", chatId: 1);
 
         Assert.Empty(found);
@@ -149,7 +149,7 @@ public sealed class NoteSearchTests
     {
         List<DateNote> notes = [Note("15.01.2026", "Заметка")];
 
-        Assert.Empty(DateNote.FindNotes(notes, query, chatId: 1));
+        Assert.Empty(NoteSearcher.FindNotes(notes, query, chatId: 1));
     }
 
     /// <summary>
@@ -157,7 +157,7 @@ public sealed class NoteSearchTests
     /// </summary>
     private static DateNote Note(
         string date, string text, long chatId = 1, string createdAt = "01.01.2026")
-        => new($"{date}: {text} (от {createdAt}) [#{chatId}]");
+        => DateNoteFileSerializer.Deserialize($"{date}: {text} (от {createdAt}) [#{chatId}]");
 
     /// <summary>
     /// Возвращает тексты заметок для компактных проверок порядка.

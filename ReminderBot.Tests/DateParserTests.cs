@@ -174,5 +174,5 @@ public sealed class DateParserTests
     /// Явно оборачивает заданное время в провайдер и разбирает дату.
     /// </summary>
     private static DateTime ParseAt(string input, DateTime now)
-        => DateNote.ParseSingleDate(input, new FixedTimeProvider(now));
+        => DateParser.ParseSingleDate(input, new FixedTimeProvider(now));
 }

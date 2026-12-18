@@ -65,7 +65,7 @@ public abstract class TelegramBotBase(
     /// <summary>
     /// Проверяет, разрешен ли чат для обычных пользователей
     /// </summary>
-    protected bool IsChatAllowed(long chatId) => _allowedChatIds.Contains(chatId);
+    protected virtual bool IsChatAllowed(long chatId) => _allowedChatIds.Contains(chatId);
 
     /// <summary>
     /// Добавляет чат в список разрешённых
