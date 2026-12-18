@@ -65,6 +65,25 @@ public sealed class BotErrorHandlingTests : IDisposable
     }
 
     /// <summary>
+    /// Проверяет разбиение длинного результата поиска на допустимые сообщения.
+    /// </summary>
+    [Fact]
+    public async Task Get_ResultLongerThanLimit_SplitsIntoValidMessages()
+    {
+        TestBot bot = new(_notesFilePath);
+        string noteText = new('x', TelegramMessageSplitter.MaxMessageLength + 500);
+        await bot.ProcessCommand($"/add 18.12.2027: {noteText}");
+
+        await bot.ProcessCommand("/get 18.12.2027");
+
+        List<string> resultMessages = bot.Messages.Skip(1).ToList();
+        Assert.True(resultMessages.Count > 1);
+        Assert.All(resultMessages, message =>
+            Assert.True(message.Length <= TelegramMessageSplitter.MaxMessageLength));
+        Assert.Equal(noteText.Length, resultMessages.Sum(message => message.Count(c => c == 'x')));
+    }
+
+    /// <summary>
     /// Проверяет краткий ответ, содержимое отчёта и удаление временного файла.
     /// </summary>
     private static void AssertErrorReport(TestBot bot, string expectedMessage)

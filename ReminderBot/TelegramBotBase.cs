@@ -95,11 +95,18 @@ public abstract class TelegramBotBase(
     /// Отправляет текстовое сообщение
     /// </summary>
     public async Task<Message> SendTextAsync(long chatId, string text, ParseMode parseMode = ParseMode.None) =>
+        await SendTextAsync(chatId, text, parseMode, _currentCancellationToken);
+
+    /// <summary>
+    /// Отправляет текстовое сообщение с явным токеном отмены
+    /// </summary>
+    public virtual async Task<Message> SendTextAsync(
+        long chatId, string text, ParseMode parseMode, CancellationToken cancellationToken) =>
         await _botClient.SendMessage(
             chatId: chatId,
             text: text,
             parseMode: parseMode,
-            cancellationToken: _currentCancellationToken);
+            cancellationToken: cancellationToken);
 
     /// <summary>
     /// Отправляет текстовое сообщение с reply на текущее сообщение

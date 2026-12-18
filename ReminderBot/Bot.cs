@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Text;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -240,14 +241,23 @@ public class Bot : TelegramBotBase
     private async Task CommandLoad(long chatId, string args)
     {
         Console.WriteLine("load");
-        // Эта команда доступна только в админском чате (проверка в ProcessUpdateAsync)
-        if (!File.Exists(_notesFileName))
+        // Эта команда доступна только админу (проверка в ProcessUpdateAsync)
+        await _fileSemaphore.WaitAsync(_currentCancellationToken);
+        try
         {
-            await SendWithTracking(chatId, "❌ Файл с заметками не найден");
-            return;
-        }
+            if (!File.Exists(_notesFileName))
+            {
+                await SendWithTracking(chatId, "❌ Файл с заметками не найден");
+                return;
+            }
 
-        await SendFileAsync(chatId, _notesFileName, $"📄 Файл с заметками ({_notes.Count} шт.)");
+            await SendFileAsync(
+                chatId, _notesFileName, $"📄 Файл с заметками ({_notes.Count} шт.)");
+        }
+        finally
+        {
+            _fileSemaphore.Release();
+        }
     }
 
     private async Task CommandUpload(long chatId, string args)
@@ -593,8 +603,11 @@ public class Bot : TelegramBotBase
     /// </summary>
     private async Task SendWithTracking(long chatId, string text)
     {
-        Message sent = await SendTextWithReplyAsync(chatId, text);
-        TrackMessage(chatId, sent.MessageId);
+        foreach (string part in TelegramMessageSplitter.Split(text))
+        {
+            Message sent = await SendTextWithReplyAsync(chatId, part);
+            TrackMessage(chatId, sent.MessageId);
+        }
     }
 
     private void TrackMessage(long chatId, int messageId)
@@ -655,7 +668,32 @@ public class Bot : TelegramBotBase
         List<string> lines = [];
         lines.Add($"#allowed_chats: {string.Join(", ", _allowedChatIds)}");
         lines.AddRange(_notes.Select(n => n.ToString()));
-        await File.WriteAllLinesAsync(_notesFileName, lines, Encoding.UTF8);
+        await WriteNotesFileAtomicallyAsync(filePath: _notesFileName, lines: lines,
+            cancellationToken: _currentCancellationToken);
+    }
+
+    /// <summary>
+    /// Записывает строки во временный файл и атомарно заменяет им основной.
+    /// </summary>
+    internal static async Task WriteNotesFileAtomicallyAsync(
+        string filePath, IEnumerable<string> lines, CancellationToken cancellationToken)
+    {
+        string fullPath = Path.GetFullPath(filePath);
+        string directory = Path.GetDirectoryName(fullPath)
+            ?? throw new ArgumentException("Не удалось определить папку файла", nameof(filePath));
+        string tempPath = Path.Combine(
+            directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            await File.WriteAllLinesAsync(tempPath, lines, Encoding.UTF8, cancellationToken);
+            File.Move(tempPath, fullPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
     }
 
     private async Task RunSchedulerAsync(CancellationToken cancellationToken)
@@ -695,7 +733,7 @@ public class Bot : TelegramBotBase
         }
     }
 
-    private async Task SendDailyDigestAsync(CancellationToken cancellationToken)
+    internal async Task SendDailyDigestAsync(CancellationToken cancellationToken)
     {
         // 1. Определяем логику: воскресенье (ночь с сб на вс) или обычный день
         DateTime today = DateTime.Now.Date; // В момент запуска это уже будет 00:00 "сегодня"
@@ -712,7 +750,8 @@ public class Bot : TelegramBotBase
         {
             // Группируем заметки по чатам
             notesByChat = _notes
-                .Where(n => n.Date.Date >= today && n.Date.Date < endDate)
+                .Where(n => _allowedChatIds.Contains(n.ChatId)
+                    && n.Date.Date >= today && n.Date.Date < endDate)
                 .GroupBy(n => n.ChatId)
                 .ToDictionary(g => g.Key, g => g.OrderBy(n => n.Date).ToList());
         }
@@ -743,17 +782,20 @@ public class Bot : TelegramBotBase
                     sb.AppendLine($"📅 {note.Date:dd.MM.yyyy} ({note.DayName()})");
                     lastDate = note.Date;
                 }
-                sb.AppendLine($"{note.Text}");
+                sb.AppendLine(WebUtility.HtmlEncode(note.Text));
                 sb.AppendLine();
             }
 
             try
             {
-                await _botClient.SendMessage(
-                    chatId: chatId,
-                    text: sb.ToString(),
-                    parseMode: ParseMode.Html,
-                    cancellationToken: cancellationToken);
+                foreach (string part in TelegramMessageSplitter.Split(sb.ToString()))
+                {
+                    await SendTextAsync(
+                        chatId: chatId,
+                        text: part,
+                        parseMode: ParseMode.Html,
+                        cancellationToken: cancellationToken);
+                }
             }
             catch (Exception ex)
             {
