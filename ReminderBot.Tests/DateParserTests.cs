@@ -44,6 +44,26 @@ public sealed class DateParserTests
     }
 
     /// <summary>
+    /// Проверяет поиск ближайшего допустимого 29 февраля в обоих относительных форматах.
+    /// </summary>
+    [Theory]
+    [InlineData("29.02", 2024, 3, 1, 2028, 2, 29)]
+    [InlineData("29 февраля", 2024, 3, 1, 2028, 2, 29)]
+    [InlineData("29.02", 2025, 1, 1, 2028, 2, 29)]
+    [InlineData("29.02", 2024, 2, 28, 2024, 2, 29)]
+    [InlineData("29.02", 2024, 2, 29, 2024, 2, 29)]
+    public void ParseSingleDate_RelativeLeapDay_ReturnsNearestValidDate(
+        string input,
+        int nowYear, int nowMonth, int nowDay,
+        int expectedYear, int expectedMonth, int expectedDay)
+    {
+        DateTime now = new(nowYear, nowMonth, nowDay);
+        DateTime expected = new(expectedYear, expectedMonth, expectedDay);
+
+        Assert.Equal(expected, ParseAt(input, now));
+    }
+
+    /// <summary>
     /// Проверяет выбор дня месяца, включая переход на следующий месяц и год.
     /// </summary>
     [Theory]

@@ -156,12 +156,7 @@ public partial class DateNote
             int day = int.Parse(parts[0]);
             int month = int.Parse(parts[1]);
 
-            DateTime date = new(now.Year, month, day);
-
-            if (date < now.Date)
-                date = date.AddYears(1);
-
-            return date;
+            return ResolveRelativeDate(day, month, now);
         }
 
         // dd (день месяца)
@@ -213,17 +208,37 @@ public partial class DateNote
 
             int? month = ParseMonth(monthStr);
             if (month.HasValue)
-            {
-                DateTime date = new(now.Year, month.Value, day);
-
-                if (date < now.Date)
-                    date = date.AddYears(1);
-
-                return date;
-            }
+                return ResolveRelativeDate(day, month.Value, now);
         }
 
         throw new ArgumentException($"Не удалось распознать дату: {dateStr}");
+    }
+
+    /// <summary>
+    /// Находит ближайшую дату от сегодняшнего дня, пропуская годы без нужного числа.
+    /// </summary>
+    private static DateTime ResolveRelativeDate(int day, int month, DateTime now)
+    {
+        if (month < 1 || month > 12)
+            throw new ArgumentException($"Неверный месяц: {month}");
+        if (day < 1 || day > 31)
+            throw new ArgumentException($"Неверный день: {day}");
+
+        // В високосном 2024 году каждый месяц имеет максимально возможное число дней.
+        if (day > DateTime.DaysInMonth(2024, month))
+            throw new ArgumentException($"Неверный день для месяца {month}: {day}");
+
+        for (int year = now.Year; year <= DateTime.MaxValue.Year; year++)
+        {
+            if (day > DateTime.DaysInMonth(year, month))
+                continue;
+
+            DateTime date = new(year, month, day);
+            if (date >= now.Date)
+                return date;
+        }
+
+        throw new ArgumentException("Не удалось найти будущую дату");
     }
 
     /// <summary>
