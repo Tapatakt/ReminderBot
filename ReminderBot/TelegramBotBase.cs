@@ -155,7 +155,7 @@ public abstract class TelegramBotBase(
     /// <summary>
     /// Удаляет сообщение
     /// </summary>
-    public async Task DeleteMessageAsync(long chatId, int messageId) =>
+    public virtual async Task DeleteMessageAsync(long chatId, int messageId) =>
         await _botClient.DeleteMessage(chatId, messageId, _currentCancellationToken);
 
     /// <summary>

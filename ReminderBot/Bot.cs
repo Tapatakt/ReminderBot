@@ -13,6 +13,7 @@ namespace ReminderBot;
 public class Bot : TelegramBotBase
 {
     private readonly string _notesFileName;
+    private readonly TimeProvider _timeProvider;
     private List<DateNote> _notes;
     private readonly SemaphoreSlim _fileSemaphore = new(1, 1);
     private readonly ConcurrentDictionary<long, ConcurrentQueue<int>> _sentMessageIds = new(); // chatId -> messageIds
@@ -25,9 +26,18 @@ public class Bot : TelegramBotBase
     /// Создаёт экземпляр бота и инициализирует команды
     /// </summary>
     public Bot(string token, string notesFileName, long adminId)
+        : this(token, notesFileName, adminId, TimeProvider.System)
+    {
+    }
+
+    /// <summary>
+    /// Создаёт экземпляр бота с переданным источником времени.
+    /// </summary>
+    internal Bot(string token, string notesFileName, long adminId, TimeProvider timeProvider)
         : base(token, [], [adminId])
     {
         _notesFileName = notesFileName;
+        _timeProvider = timeProvider;
         _notes = [];
 
         LoadNotesAndChats();
@@ -702,7 +712,7 @@ public class Bot : TelegramBotBase
         {
             try
             {
-                DateTime now = DateTime.Now;
+                DateTime now = _timeProvider.GetLocalNow().DateTime;
                 DateTime nextRun = now.Date.AddHours(1); // сегодня 01:00
 
                 // Если сегодня 01:00 уже прошло, ждём до завтра 01:00
@@ -736,7 +746,7 @@ public class Bot : TelegramBotBase
     internal async Task SendDailyDigestAsync(CancellationToken cancellationToken)
     {
         // 1. Определяем логику: воскресенье (ночь с сб на вс) или обычный день
-        DateTime today = DateTime.Now.Date; // В момент запуска это уже будет 00:00 "сегодня"
+        DateTime today = _timeProvider.GetLocalNow().Date; // День, для которого формируется рассылка
 
         // Если сейчас Воскресенье 00:00, значит это ночь с Субботы на Воскресенье.
         // Если сегодня Воскресенье, показываем на 8 дней (Вс...Вс). Иначе на 2 дня (Сегодня + Завтра).
