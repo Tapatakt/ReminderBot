@@ -11,14 +11,17 @@ internal sealed class AdminCommandHandlers
 {
     private readonly NotesService _notesService;
     private readonly ICommandRuntime _runtime;
+    private readonly TimeZoneService _timeZoneService;
 
     /// <summary>
     /// Создаёт обработчики с сервисом заметок и инфраструктурой бота.
     /// </summary>
-    public AdminCommandHandlers(NotesService notesService, ICommandRuntime runtime)
+    public AdminCommandHandlers(
+        NotesService notesService, ICommandRuntime runtime, TimeZoneService timeZoneService)
     {
         _notesService = notesService;
         _runtime = runtime;
+        _timeZoneService = timeZoneService;
     }
 
     /// <summary>
@@ -109,6 +112,42 @@ internal sealed class AdminCommandHandlers
         await _runtime.SendAsync(chatId, removed
             ? $"✅ Чат {chatIdToRemove} удалён"
             : $"⚠️ Чат {chatIdToRemove} не найден в списке");
+    }
+
+    /// <summary>
+    /// Показывает или изменяет глобальный часовой пояс бота.
+    /// </summary>
+    internal async Task TimeZone(long chatId, string args)
+    {
+        if (string.IsNullOrWhiteSpace(args))
+        {
+            await SendCurrentTimeZone(chatId);
+            return;
+        }
+
+        try
+        {
+            TimeZoneInfo zone = await _timeZoneService.SetAsync(args, _runtime.CancellationToken);
+            await _runtime.SendAsync(chatId, $"✅ Часовой пояс установлен: {zone.Id}");
+            await SendCurrentTimeZone(chatId);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _runtime.SendAsync(chatId,
+                $"❌ Не удалось установить часовой пояс: {ex.Message}\n" +
+                "Пример: /timezone Europe/Moscow");
+        }
+    }
+
+    /// <summary>
+    /// Отправляет идентификатор зоны и текущее локальное время.
+    /// </summary>
+    private async Task SendCurrentTimeZone(long chatId)
+    {
+        DateTimeOffset now = _timeZoneService.Provider.GetLocalNow();
+        await _runtime.SendAsync(chatId,
+            $"🕒 Часовой пояс: {_timeZoneService.Provider.LocalTimeZone.Id}\n" +
+            $"Локальное время: {now:dd.MM.yyyy HH:mm:ss zzz}");
     }
 
     /// <summary>

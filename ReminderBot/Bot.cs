@@ -12,6 +12,7 @@ namespace ReminderBot;
 public class Bot : TelegramBotBase, ICommandRuntime
 {
     private readonly TimeProvider _timeProvider;
+    private readonly ConfigurableTimeProvider _configurableTimeProvider;
     private readonly NotesService _notesService;
     private readonly ReminderScheduler _scheduler;
     private readonly MessageTracker _messageTracker = new();
@@ -30,12 +31,15 @@ public class Bot : TelegramBotBase, ICommandRuntime
     internal Bot(string token, string notesFileName, long adminId, TimeProvider timeProvider)
         : base(token, [], [adminId])
     {
-        _timeProvider = timeProvider;
-        _notesService = new NotesService(notesFileName, timeProvider);
+        TimeZoneService timeZoneService = new(timeProvider, notesFileName);
+        _configurableTimeProvider = timeZoneService.Provider;
+        _timeProvider = _configurableTimeProvider;
+        _notesService = new NotesService(notesFileName, _timeProvider);
         UserCommandHandlers userHandlers = new(_notesService, this);
-        AdminCommandHandlers adminHandlers = new(_notesService, this);
+        AdminCommandHandlers adminHandlers = new(_notesService, this, timeZoneService);
         RegisterCommands(userHandlers, adminHandlers);
-        _scheduler = new ReminderScheduler(_notesService, timeProvider, SendDigestPartAsync);
+        _scheduler = new ReminderScheduler(_notesService, _timeProvider, SendDigestPartAsync);
+        _configurableTimeProvider.TimeZoneChanged += (_, _) => _scheduler.Reschedule();
         _scheduler.Start();
     }
 
@@ -83,6 +87,7 @@ public class Bot : TelegramBotBase, ICommandRuntime
         RegisterAdminCommand("chats", admin.Chats);
         RegisterAdminCommand("addchat", admin.AddChat);
         RegisterAdminCommand("removechat", admin.RemoveChat);
+        RegisterAdminCommand("timezone", admin.TimeZone);
         RegisterAdminCommand("help", admin.Help);
         RegisterUserCommand("ping", user.Ping);
         RegisterUserCommand("add", user.Add);

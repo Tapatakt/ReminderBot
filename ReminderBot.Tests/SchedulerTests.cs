@@ -121,6 +121,31 @@ public sealed class SchedulerTests : IDisposable
     }
 
     /// <summary>
+    /// Проверяет, что границы дайджеста определяются по сохранённой зоне, а не по UTC.
+    /// </summary>
+    [Fact]
+    public async Task SendDailyDigest_ConfiguredZone_UsesLocalCalendarDay()
+    {
+        File.WriteAllText($"{_notesFilePath}.timezone.txt", "Europe/Moscow");
+        DateTime utcDay = new(2026, 12, 18);
+        WriteNotes("1",
+            (utcDay, "День UTC", 1),
+            (utcDay.AddDays(1), "Сегодня в Москве", 1),
+            (utcDay.AddDays(2), "Завтра в Москве", 1),
+            (utcDay.AddDays(3), "После периода", 1));
+        FixedTimeProvider baseTime = new(new DateTime(2026, 12, 18, 22, 30, 0));
+        TestBot bot = new(_notesFilePath, baseTime);
+
+        await bot.SendDigest();
+
+        string text = Assert.Single(bot.DirectMessages).Text;
+        Assert.DoesNotContain("День UTC", text);
+        Assert.Contains("Сегодня в Москве", text);
+        Assert.Contains("Завтра в Москве", text);
+        Assert.DoesNotContain("После периода", text);
+    }
+
+    /// <summary>
     /// Создаёт файл с одной заметкой на сегодня в указанном чате.
     /// </summary>
     private void WriteNotes(string allowedChats, long noteChatId, string noteText)
@@ -145,6 +170,8 @@ public sealed class SchedulerTests : IDisposable
     {
         if (File.Exists(_notesFilePath))
             File.Delete(_notesFilePath);
+        if (File.Exists($"{_notesFilePath}.timezone.txt"))
+            File.Delete($"{_notesFilePath}.timezone.txt");
     }
 
     /// <summary>

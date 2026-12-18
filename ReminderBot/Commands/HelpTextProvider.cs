@@ -37,5 +37,6 @@ internal static class HelpTextProvider
         "/upload - заменить файл с заметками \n" +
         "/chats - список разрешённых чатов \n" +
         "/addchat <id> - добавить чат \n" +
-        "/removechat <id> - удалить чат \n" + DateExamples;
+        "/removechat <id> - удалить чат \n" +
+        "/timezone <id> - показать или установить часовой пояс \n" + DateExamples;
 }

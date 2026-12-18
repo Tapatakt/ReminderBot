@@ -12,6 +12,7 @@ internal sealed class ReminderScheduler
     private readonly TimeProvider _timeProvider;
     private readonly Func<long, string, CancellationToken, Task> _sendHtmlAsync;
     private readonly CancellationTokenSource _cts = new();
+    private TaskCompletionSource _scheduleChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
     /// Создаёт планировщик с сервисом заметок и делегатом HTML-отправки.
@@ -30,6 +31,14 @@ internal sealed class ReminderScheduler
     /// Запускает фоновой цикл ожидания следующей рассылки.
     /// </summary>
     internal void Start() => _ = Task.Run(() => RunAsync(_cts.Token));
+
+    /// <summary>
+    /// Прерывает текущее ожидание, чтобы пересчитать 01:00 после смены зоны.
+    /// </summary>
+    internal void Reschedule()
+        => Interlocked.Exchange(
+            ref _scheduleChanged,
+            new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
 
     /// <summary>
     /// Формирует и отправляет дайджест для текущего дня.
@@ -71,11 +80,16 @@ internal sealed class ReminderScheduler
         {
             try
             {
+                Task changeTask = _scheduleChanged.Task;
                 DateTime now = _timeProvider.GetLocalNow().DateTime;
                 DateTime nextRun = now.Date.AddHours(1);
                 if (now.Hour >= 1)
                     nextRun = nextRun.AddDays(1);
-                await Task.Delay(nextRun - now, cancellationToken);
+                Task delayTask = Task.Delay(nextRun - now, cancellationToken);
+                Task completedTask = await Task.WhenAny(delayTask, changeTask);
+                if (completedTask == changeTask)
+                    continue;
+                await delayTask;
                 await SendDailyDigestAsync(cancellationToken);
                 await Task.Delay(TimeSpan.FromMinutes(1), cancellationToken);
             }

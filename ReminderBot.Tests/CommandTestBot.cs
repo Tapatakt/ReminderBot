@@ -26,8 +26,9 @@ internal sealed class CommandTestBot : Bot
     /// <summary>
     /// Создаёт бота с тестовым файлом заметок и администратором 999.
     /// </summary>
-    public CommandTestBot(string notesFilePath)
-        : base("123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi", notesFilePath, adminId: 999)
+    public CommandTestBot(string notesFilePath, TimeProvider? timeProvider = null)
+        : base("123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi", notesFilePath,
+            adminId: 999, timeProvider: timeProvider ?? TimeProvider.System)
     {
     }
 
