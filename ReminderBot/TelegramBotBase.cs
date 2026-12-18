@@ -104,7 +104,7 @@ public abstract class TelegramBotBase(
     /// <summary>
     /// Отправляет текстовое сообщение с reply на текущее сообщение
     /// </summary>
-    public async Task<Message> SendTextWithReplyAsync(long chatId, string text, ParseMode parseMode = ParseMode.None)
+    public virtual async Task<Message> SendTextWithReplyAsync(long chatId, string text, ParseMode parseMode = ParseMode.None)
     {
         ReplyParameters? replyParameters = _currentMessage != null 
             ? new ReplyParameters { MessageId = _currentMessage.MessageId } 
@@ -121,7 +121,7 @@ public abstract class TelegramBotBase(
     /// <summary>
     /// Отправляет файл
     /// </summary>
-    public async Task SendFileAsync(long chatId, string filePath, string caption = "")
+    public virtual async Task SendFileAsync(long chatId, string filePath, string caption = "")
     {
         ReplyParameters? replyParameters = _currentMessage != null 
             ? new ReplyParameters { MessageId = _currentMessage.MessageId } 

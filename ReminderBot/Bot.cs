@@ -70,7 +70,16 @@ public class Bot : TelegramBotBase
         await SendWithTracking(chatId, $"pong! chatId: {chatId}");
     }
 
-    private async Task CommandAdd(long chatId, string args)
+    /// <summary>
+    /// Выполняет добавление заметки и отправляет отчёт при ошибке.
+    /// </summary>
+    private Task CommandAdd(long chatId, string args)
+        => ExecuteWithErrorReport(chatId, () => CommandAddCore(chatId, args));
+
+    /// <summary>
+    /// Добавляет заметку и сохраняет файл.
+    /// </summary>
+    private async Task CommandAddCore(long chatId, string args)
     {
         Console.WriteLine("add");
         await _fileSemaphore.WaitAsync(_currentCancellationToken);
@@ -88,7 +97,16 @@ public class Bot : TelegramBotBase
         }
     }
 
-    private async Task CommandGet(long chatId, string args)
+    /// <summary>
+    /// Выполняет поиск заметок и отправляет отчёт при ошибке.
+    /// </summary>
+    private Task CommandGet(long chatId, string args)
+        => ExecuteWithErrorReport(chatId, () => CommandGetCore(chatId, args));
+
+    /// <summary>
+    /// Ищет и форматирует заметки по запросу.
+    /// </summary>
+    private async Task CommandGetCore(long chatId, string args)
     {
         Console.WriteLine("get");
         await _fileSemaphore.WaitAsync(_currentCancellationToken);
@@ -492,6 +510,50 @@ public class Bot : TelegramBotBase
 
         // Отправляем результат напрямую без отслеживания
         await SendTextWithReplyAsync(chatId, $"🧹 Удалено {deletedCount} сообщений" + (failedCount > 0 ? $", не удалось: {failedCount}" : ""));
+    }
+
+    /// <summary>
+    /// Выполняет действие и превращает необработанное исключение в ответ пользователю.
+    /// </summary>
+    private async Task ExecuteWithErrorReport(long chatId, Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await SendErrorReportAsync(chatId, ex);
+        }
+    }
+
+    /// <summary>
+    /// Отправляет краткую причину ошибки и txt-файл с диагностическими данными.
+    /// </summary>
+    private async Task SendErrorReportAsync(long chatId, Exception exception)
+    {
+        string reportPath = Path.Combine(
+            Path.GetTempPath(), $"reminderbot-error-{Guid.NewGuid():N}.txt");
+
+        try
+        {
+            string report =
+                $"Тип ошибки: {exception.GetType().FullName}{Environment.NewLine}" +
+                $"Сообщение: {exception.Message}{Environment.NewLine}{Environment.NewLine}" +
+                $"Стек:{Environment.NewLine}{exception.StackTrace ?? "Стек недоступен"}";
+            await File.WriteAllTextAsync(
+                reportPath, report, Encoding.UTF8, _currentCancellationToken);
+
+            await SendWithTracking(
+                chatId,
+                $"❌ Команда не выполнена: {exception.Message}\n📄 Подробности во вложении.");
+            await SendFileAsync(chatId, reportPath, "📄 Отчёт об ошибке");
+        }
+        finally
+        {
+            if (File.Exists(reportPath))
+                File.Delete(reportPath);
+        }
     }
 
     /// <summary>
