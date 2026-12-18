@@ -79,7 +79,7 @@ cd ReminderBot
 ```json
 {
   "Token": "your-bot-token",
-  "AdminChatId": -123456789,
+  "AdminId": 123456789,
   "NotesFileName": "notes.txt"
 }
 ```
@@ -87,19 +87,19 @@ cd ReminderBot
 **Через переменные окружения:**
 ```bash
 # Windows PowerShell
-$env:BotConfiguration__Token="your-token"
-$env:BotConfiguration__AdminChatId="-123456789"
+$env:Token="your-token"
+$env:AdminId="123456789"
 
 # Linux/macOS
-export BotConfiguration__Token="your-token"
-export BotConfiguration__AdminChatId="-123456789"
+export Token="your-token"
+export AdminId="123456789"
 ```
 
 **Через User Secrets:**
 ```bash
 dotnet user-secrets init --project ReminderBot/ReminderBot.csproj
-dotnet user-secrets set "BotConfiguration:Token" "your-token" --project ReminderBot/ReminderBot.csproj
-dotnet user-secrets set "BotConfiguration:AdminChatId" "-123456789" --project ReminderBot/ReminderBot.csproj
+dotnet user-secrets set "Token" "your-token" --project ReminderBot/ReminderBot.csproj
+dotnet user-secrets set "AdminId" "123456789" --project ReminderBot/ReminderBot.csproj
 ```
 
 3. Запустить из папки основного проекта, чтобы бот нашёл `config.json` в рабочей директории:
