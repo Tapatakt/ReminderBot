@@ -107,9 +107,19 @@ public partial class DateNote
         }
     }
 
+    /// <summary>
+    /// Разбирает дату, используя системное время как текущее.
+    /// </summary>
     private static DateTime ParseDate(string dateStr, DateTime? referenceDate = null)
+        => ParseDate(dateStr, TimeProvider.System, referenceDate);
+
+    /// <summary>
+    /// Разбирает дату относительно времени из переданного провайдера.
+    /// </summary>
+    private static DateTime ParseDate(
+        string dateStr, TimeProvider timeProvider, DateTime? referenceDate)
     {
-        DateTime now = referenceDate ?? DateTime.Now;
+        DateTime now = referenceDate ?? timeProvider.GetLocalNow().DateTime;
         dateStr = dateStr.Trim();
 
         // dd.MM.yyyy
@@ -221,10 +231,19 @@ public partial class DateNote
         throw new ArgumentException($"Не удалось распознать дату: {dateStr}");
     }
 
-    // Публичный метод для парсинга одиночной даты
+    /// <summary>
+    /// Разбирает одиночную дату, используя системное время как текущее.
+    /// </summary>
     public static DateTime ParseSingleDate(string dateStr)
+        => ParseDate(dateStr);
+
+    /// <summary>
+    /// Разбирает одиночную дату относительно времени из переданного провайдера.
+    /// </summary>
+    public static DateTime ParseSingleDate(string dateStr, TimeProvider timeProvider)
     {
-        return ParseDate(dateStr);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        return ParseDate(dateStr, timeProvider, referenceDate: null);
     }
 
     private static DayOfWeek? ParseDayOfWeek(string str)

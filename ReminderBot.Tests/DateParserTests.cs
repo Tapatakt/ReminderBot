@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace ReminderBot.Tests;
 
 /// <summary>
@@ -7,6 +5,11 @@ namespace ReminderBot.Tests;
 /// </summary>
 public sealed class DateParserTests
 {
+    /// <summary>
+    /// Фиксированное опорное время: пятница, 18 декабря 2026 года.
+    /// </summary>
+    private static readonly DateTime ReferenceNow = new(2026, 12, 18, 15, 30, 0);
+
     /// <summary>
     /// Проверяет полные форматы дат, включая прошедшие и високосные даты.
     /// </summary>
@@ -21,64 +24,48 @@ public sealed class DateParserTests
     public void ParseSingleDate_ExplicitFormats_ReturnsExpectedDate(
         string input, int year, int month, int day)
     {
-        DateTime result = DateNote.ParseSingleDate(input);
+        DateTime result = ParseAt(input);
 
         Assert.Equal(new DateTime(year, month, day), result);
     }
 
     /// <summary>
-    /// Проверяет выбор дня и месяца в текущем году для будущей даты.
+    /// Проверяет выбор дня и месяца, включая переход через Новый год.
     /// </summary>
-    [Fact]
-    public void ParseSingleDate_FutureDayAndMonth_ReturnsTomorrow()
+    [Theory]
+    [InlineData("19.12", 2026, 12, 19)]
+    [InlineData("18.12", 2026, 12, 18)]
+    [InlineData("17.12", 2027, 12, 17)]
+    [InlineData("01.01", 2027, 1, 1)]
+    public void ParseSingleDate_DayAndMonth_ReturnsNearestOccurrence(
+        string input, int year, int month, int day)
     {
-        DateTime tomorrow = DateTime.Today.AddDays(1);
-        string input = tomorrow.ToString("dd.MM", CultureInfo.InvariantCulture);
-
-        Assert.Equal(tomorrow, DateNote.ParseSingleDate(input));
+        Assert.Equal(new DateTime(year, month, day), ParseAt(input));
     }
 
     /// <summary>
-    /// Проверяет перенос прошедшего дня и месяца на следующий год.
+    /// Проверяет выбор дня месяца, включая переход на следующий месяц и год.
     /// </summary>
-    [Fact]
-    public void ParseSingleDate_PastDayAndMonth_MovesToNextYear()
+    [Theory]
+    [InlineData("19", 2026, 12, 19)]
+    [InlineData("18", 2026, 12, 18)]
+    [InlineData("17", 2027, 1, 17)]
+    [InlineData("1", 2027, 1, 1)]
+    public void ParseSingleDate_DayOfMonth_ReturnsNearestOccurrence(
+        string input, int year, int month, int day)
     {
-        DateTime today = DateTime.Today;
-        DateTime yesterday = today.AddDays(-1);
-        DateTime expected = new(today.Year, yesterday.Month, yesterday.Day);
-        if (expected < today)
-            expected = expected.AddYears(1);
-
-        string input = yesterday.ToString("dd.MM", CultureInfo.InvariantCulture);
-
-        Assert.Equal(expected, DateNote.ParseSingleDate(input));
+        Assert.Equal(new DateTime(year, month, day), ParseAt(input));
     }
 
     /// <summary>
-    /// Проверяет выбор дня месяца для завтрашней даты.
+    /// Проверяет пропуск месяцев, в которых отсутствует запрошенное число.
     /// </summary>
     [Fact]
-    public void ParseSingleDate_TomorrowsDayOfMonth_ReturnsTomorrow()
+    public void ParseSingleDate_DayMissingFromCurrentMonth_ReturnsNextValidMonth()
     {
-        DateTime tomorrow = DateTime.Today.AddDays(1);
-        string input = tomorrow.Day.ToString(CultureInfo.InvariantCulture);
+        DateTime now = new(2026, 2, 20);
 
-        Assert.Equal(tomorrow, DateNote.ParseSingleDate(input));
-    }
-
-    /// <summary>
-    /// Проверяет перенос первого числа на следующий месяц после его прохождения.
-    /// </summary>
-    [Fact]
-    public void ParseSingleDate_FirstDayOfMonth_MovesToNextMonthWhenNeeded()
-    {
-        DateTime today = DateTime.Today;
-        DateTime expected = new(today.Year, today.Month, 1);
-        if (expected < today)
-            expected = expected.AddMonths(1);
-
-        Assert.Equal(expected, DateNote.ParseSingleDate("1"));
+        Assert.Equal(new DateTime(2026, 3, 31), ParseAt("31", now));
     }
 
     /// <summary>
@@ -104,11 +91,11 @@ public sealed class DateParserTests
     public void ParseSingleDate_DayOfWeekVariants_ReturnsNearestOccurrence(
         string input, DayOfWeek expectedDay)
     {
-        DateTime expected = DateTime.Today;
+        DateTime expected = ReferenceNow.Date;
         while (expected.DayOfWeek != expectedDay)
             expected = expected.AddDays(1);
 
-        Assert.Equal(expected, DateNote.ParseSingleDate(input));
+        Assert.Equal(expected, ParseAt(input));
     }
 
     /// <summary>
@@ -117,27 +104,21 @@ public sealed class DateParserTests
     [Fact]
     public void ParseSingleDate_CurrentDayOfWeek_ReturnsToday()
     {
-        DateTime today = DateTime.Today;
-        string input = today.ToString("dddd", CultureInfo.GetCultureInfo("ru-RU"));
-
-        Assert.Equal(today, DateNote.ParseSingleDate(input));
+        Assert.Equal(ReferenceNow.Date, ParseAt("пятница"));
     }
 
     /// <summary>
     /// Проверяет полные и сокращённые названия месяцев с переходом на следующий год.
     /// </summary>
     [Theory]
-    [InlineData("16 января", 1, 16)]
-    [InlineData("23 июл", 7, 23)]
+    [InlineData("16 января", 2027, 1, 16)]
+    [InlineData("23 июл", 2027, 7, 23)]
+    [InlineData("18 декабря", 2026, 12, 18)]
+    [InlineData("19 декабря", 2026, 12, 19)]
     public void ParseSingleDate_DayAndMonthName_ReturnsNearestOccurrence(
-        string input, int month, int day)
+        string input, int year, int month, int day)
     {
-        DateTime today = DateTime.Today;
-        DateTime expected = new(today.Year, month, day);
-        if (expected < today)
-            expected = expected.AddYears(1);
-
-        Assert.Equal(expected, DateNote.ParseSingleDate(input));
+        Assert.Equal(new DateTime(year, month, day), ParseAt(input));
     }
 
     /// <summary>
@@ -150,7 +131,7 @@ public sealed class DateParserTests
     [InlineData("30.02.26")]
     public void ParseSingleDate_UnrecognizedOrInvalidRelativeDate_ThrowsArgumentException(string input)
     {
-        Assert.ThrowsAny<ArgumentException>(() => DateNote.ParseSingleDate(input));
+        Assert.ThrowsAny<ArgumentException>(() => ParseAt(input));
     }
 
     /// <summary>
@@ -161,6 +142,17 @@ public sealed class DateParserTests
     [InlineData("2026.13.01")]
     public void ParseSingleDate_InvalidExplicitDate_ThrowsFormatException(string input)
     {
-        Assert.Throws<FormatException>(() => DateNote.ParseSingleDate(input));
+        Assert.Throws<FormatException>(() => ParseAt(input));
     }
+
+    /// <summary>
+    /// Разбирает дату относительно общего фиксированного времени.
+    /// </summary>
+    private static DateTime ParseAt(string input) => ParseAt(input, ReferenceNow);
+
+    /// <summary>
+    /// Явно оборачивает заданное время в провайдер и разбирает дату.
+    /// </summary>
+    private static DateTime ParseAt(string input, DateTime now)
+        => DateNote.ParseSingleDate(input, new FixedTimeProvider(now));
 }
