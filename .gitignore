@@ -29,3 +29,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Локальный рабочий план
+/PLAN.local.md

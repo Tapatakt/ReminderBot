@@ -192,19 +192,14 @@ public partial class DateNote
             return new DateTime(year, month, day);
         }
 
-        // День недели (полный или сокращенный)
+        // День недели (полный или сокращенный), всегда строго в будущем
         DayOfWeek? dayOfWeek = ParseDayOfWeek(dateStr);
         if (dayOfWeek.HasValue)
         {
-            DateTime date = now.Date;
+            DateTime date = now.Date.AddDays(1);
 
             while (date.DayOfWeek != dayOfWeek.Value)
-            {
                 date = date.AddDays(1);
-            }
-
-            if (date < now.Date)
-                date = date.AddDays(7);
 
             return date;
         }

@@ -1,7 +1,7 @@
 namespace ReminderBot.Tests;
 
 /// <summary>
-/// Характеризационные тесты существующего поведения парсера дат.
+/// Тесты поведения парсера дат.
 /// </summary>
 public sealed class DateParserTests
 {
@@ -88,10 +88,10 @@ public sealed class DateParserTests
     [InlineData("вс", DayOfWeek.Sunday)]
     [InlineData("понедельни", DayOfWeek.Monday)]
     [InlineData("суббот", DayOfWeek.Saturday)]
-    public void ParseSingleDate_DayOfWeekVariants_ReturnsNearestOccurrence(
+    public void ParseSingleDate_DayOfWeekVariants_ReturnsNearestFutureOccurrence(
         string input, DayOfWeek expectedDay)
     {
-        DateTime expected = ReferenceNow.Date;
+        DateTime expected = ReferenceNow.Date.AddDays(1);
         while (expected.DayOfWeek != expectedDay)
             expected = expected.AddDays(1);
 
@@ -99,12 +99,12 @@ public sealed class DateParserTests
     }
 
     /// <summary>
-    /// Фиксирует текущее поведение: совпадающий день недели означает сегодня.
+    /// Проверяет, что совпадающий день недели выбирается через неделю.
     /// </summary>
     [Fact]
-    public void ParseSingleDate_CurrentDayOfWeek_ReturnsToday()
+    public void ParseSingleDate_CurrentDayOfWeek_ReturnsSameDayNextWeek()
     {
-        Assert.Equal(ReferenceNow.Date, ParseAt("пятница"));
+        Assert.Equal(ReferenceNow.Date.AddDays(7), ParseAt("пятница"));
     }
 
     /// <summary>
