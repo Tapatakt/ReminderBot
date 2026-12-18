@@ -1,3 +1,4 @@
 <Solution>
-  <Project Path="ReminderBot.csproj" />
+  <Project Path="ReminderBot/ReminderBot.csproj" />
+  <Project Path="ReminderBot.Tests/ReminderBot.Tests.csproj" />
 </Solution>

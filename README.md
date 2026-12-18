@@ -87,23 +87,31 @@ export BotConfiguration__AdminChatId="-123456789"
 
 **Через User Secrets:**
 ```bash
-dotnet user-secrets init
-dotnet user-secrets set "BotConfiguration:Token" "your-token"
-dotnet user-secrets set "BotConfiguration:AdminChatId" "-123456789"
+dotnet user-secrets init --project ReminderBot/ReminderBot.csproj
+dotnet user-secrets set "BotConfiguration:Token" "your-token" --project ReminderBot/ReminderBot.csproj
+dotnet user-secrets set "BotConfiguration:AdminChatId" "-123456789" --project ReminderBot/ReminderBot.csproj
 ```
 
-3. Запустить:
+3. Запустить из папки основного проекта, чтобы бот нашёл `config.json` в рабочей директории:
 ```bash
+cd ReminderBot
 dotnet run
+```
+
+Из корня репозитория можно собрать решение и запустить тесты:
+```bash
+dotnet build ReminderBot.slnx
+dotnet test ReminderBot.slnx
 ```
 
 ## Архитектура
 
-- **TelegramBotBase** — базовый класс для polling и отправки сообщений
-- **Bot** — основная бизнес-логика, команды, планировщик
-- **DateNote** — модель заметки с парсингом дат
+- **ReminderBot/TelegramBotBase.cs** — базовый класс для polling и отправки сообщений
+- **ReminderBot/Bot.cs** — основная бизнес-логика, команды, планировщик
+- **ReminderBot/DateNote.cs** — модель заметки с парсингом дат
+- **ReminderBot.Tests/** — тесты на xUnit
 
-Данные хранятся в файле `notes.txt`:
+Данные хранятся в файле `notes.txt` в рабочей директории бота:
 ```
 #allowed_chats: -1001980667668, -1001234567890
 15.02.2025: Встреча с клиентом (от 08.02.2025) [#-1001980667668]
