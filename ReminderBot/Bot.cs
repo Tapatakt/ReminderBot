@@ -314,7 +314,7 @@ public class Bot : TelegramBotBase
     /// <summary>
     /// Валидирует файл заметок перед загрузкой
     /// </summary>
-    private async Task<ValidationResult> ValidateNotesFileAsync(string filePath)
+    internal static async Task<ValidationResult> ValidateNotesFileAsync(string filePath)
     {
         try
         {
@@ -326,6 +326,10 @@ public class Bot : TelegramBotBase
             if (!lines[0].StartsWith("#allowed_chats:"))
                 return ValidationResult.Fail("Первая строка должна содержать #allowed_chats:");
 
+            ValidationResult? headerError = ValidateAllowedChatsHeader(lines[0]);
+            if (headerError.HasValue)
+                return headerError.Value;
+
             // Проверяем каждую заметку
             int lineNumber = 0;
             foreach (string line in lines)
@@ -333,7 +337,7 @@ public class Bot : TelegramBotBase
                 lineNumber++;
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
-                if (line.StartsWith("#allowed_chats:"))
+                if (lineNumber == 1)
                     continue;
 
                 try
@@ -355,9 +359,37 @@ public class Bot : TelegramBotBase
     }
 
     /// <summary>
+    /// Проверяет, что все идентификаторы в заголовке читаются как Int64.
+    /// </summary>
+    private static ValidationResult? ValidateAllowedChatsHeader(string headerLine)
+    {
+        try
+        {
+            foreach (long _ in ParseAllowedChatIds(headerLine)) { }
+            return null;
+        }
+        catch (Exception ex) when (ex is FormatException or OverflowException)
+        {
+            return ValidationResult.Fail(
+                $"Ошибка в списке разрешённых чатов: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Разбирает общий для валидации и загрузки список разрешённых чатов.
+    /// </summary>
+    private static IEnumerable<long> ParseAllowedChatIds(string headerLine)
+    {
+        string chatsPart = headerLine["#allowed_chats:".Length..].Trim();
+        return chatsPart
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => long.Parse(s.Trim()));
+    }
+
+    /// <summary>
     /// Результат валидации файла
     /// </summary>
-    private readonly record struct ValidationResult(bool IsValid, string ErrorMessage)
+    internal readonly record struct ValidationResult(bool IsValid, string ErrorMessage)
     {
         public static ValidationResult Success() => new(true, string.Empty);
         public static ValidationResult Fail(string message) => new(false, message);
@@ -596,9 +628,7 @@ public class Bot : TelegramBotBase
         string? firstLine = sr.ReadLine();
         if (firstLine != null && firstLine.StartsWith("#allowed_chats:"))
         {
-            string chatsPart = firstLine["#allowed_chats:".Length..].Trim();
-            foreach (long chatId in chatsPart.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => long.Parse(s.Trim())))
+            foreach (long chatId in ParseAllowedChatIds(firstLine))
                 _allowedChatIds.Add(chatId);
         }
 
