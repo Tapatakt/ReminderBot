@@ -5,7 +5,7 @@ internal class Program
 {
     static async Task Main()
     {
-        // Строим конфигурацию: переменные окружения > user-secrets > appsettings.json
+        // Строим конфигурацию: переменные окружения > user-secrets > config.json
         IConfiguration configuration = new ConfigurationBuilder()
             .SetBasePath(Directory.GetCurrentDirectory())
             .AddJsonFile("config.json", optional: true, reloadOnChange: true)
@@ -13,9 +13,9 @@ internal class Program
             .AddEnvironmentVariables()
             .Build();
 
-        // Читаем настройки из конфигурации
-        AppConfig botConfig = configuration.Get<AppConfig>()
-            ?? throw new Exception("Не получилось прочитать файл конфигурации");
+        // Читаем и проверяем настройки до создания бота
+        AppConfig botConfig = configuration.Get<AppConfig>() ?? new AppConfig();
+        botConfig.Validate();
 
         Bot bot = new(botConfig.Token, botConfig.NotesFileName, botConfig.AdminId);
         bot.Start();
